@@ -134,6 +134,28 @@ describe("AwsSsoOidcService refresh tokens", () => {
     expect(windowService.registerAuthorizationCodeClient).toHaveBeenCalledTimes(1);
   });
 
+  test("login logs how the browser sign-in ended, without tokens", async () => {
+    const client = { clientId: "pkce-id", clientSecret: "pkce-secret", clientSecretExpiresAt: inFuture() };
+    const signIn = jest.fn<any>().mockResolvedValueOnce({ accessToken: "pkce-access", expiresIn: 28800, refreshToken: "pkce-refresh" });
+    signIn.mockRejectedValueOnce(new Error("AWS SSO sign-in timed out. Please try again."));
+    const windowService = {
+      openVerificationWindow: jest.fn(),
+      registerAuthorizationCodeClient: jest.fn(async () => client),
+      signInWithAuthorizationCode: signIn,
+    };
+    const repository = { getAwsSsoIntegration: () => ({ browserOpening: constants.inBrowser }) };
+    const logService = { log: jest.fn() };
+    const service = new AwsSsoOidcService(windowService as any, repository as any, false, keychain() as any, logService as any);
+
+    await service.login("int-1", "us-east-1", "https://example.awsapps.com/start");
+    await expect(service.login("int-1", "us-east-1", "https://example.awsapps.com/start")).rejects.toThrow("timed out");
+
+    const messages = logService.log.mock.calls.map((call: any) => call[0].message);
+    expect(messages[0]).toMatch(/^AWS SSO integration int-1: signed in with the browser, expires \d{4}-\d\d-\d\dT/);
+    expect(messages[1]).toBe("AWS SSO integration int-1: browser sign-in failed (AWS SSO sign-in timed out. Please try again.)");
+    expect(JSON.stringify(messages)).not.toMatch(/pkce-access|pkce-refresh|pkce-secret/);
+  });
+
   test("login falls back to the device code flow when the authorization code client can't be registered", async () => {
     const kc = keychain();
     const windowService = {

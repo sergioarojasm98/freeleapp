@@ -4,6 +4,13 @@ All notable changes to Freeleapp are documented here. Versions follow [Semantic 
 
 Freeleapp is based on **Leapp 0.26.1**. For the history before the fork, see the [Leapp changelog](https://github.com/Noovolari/leapp/blob/v0.26.1/CHANGELOG.md).
 
+## 1.4.1 (2026-12-01)
+
+### Bug Fixes
+
+- **No more stale "Continue the AWS sign-in in your browser." message.** IAM Identity Center ends the session every 8 hours (an admin setting), so Freeleapp signs in again through the browser, which usually finishes by itself. When that happened with the window closed to the menu bar, the message waited, hidden, and showed up when you next opened Freeleapp, hours after the sign-in had ended. The message now appears only when the window is open, and it goes away as soon as the browser answers.
+- The log (`~/Library/Logs/Freeleapp`) now also says when a browser sign-in succeeds, or why it failed, not only why it started.
+
 ## 1.4.0 (2026-11-26)
 
 ### Features

@@ -69,8 +69,19 @@ export class AppVerificationWindowService implements IAwsSsoOidcVerificationWind
     const codeChallenge = crypto.createHash("sha256").update(codeVerifier).digest("base64url");
     const state = crypto.randomBytes(16).toString("hex");
 
-    this.toasterService.toast("Continue the AWS sign-in in your browser.", ToastLevel.info, "AWS SSO");
-    const { code, redirectUri } = await this.waitForAuthorizationCode(region, client.clientId, scopes, state, codeChallenge);
+    // Only when someone is looking: a hidden window (renewal from the menu bar) holds the toast until it is shown again,
+    // hours after the sign-in ended. The notice goes away as soon as the browser answers, either way.
+    const notice =
+      document.visibilityState === "visible"
+        ? this.toasterService.toast("Continue the AWS sign-in in your browser.", ToastLevel.info, "AWS SSO")
+        : null;
+    let callback: { code: string; redirectUri: string };
+    try {
+      callback = await this.waitForAuthorizationCode(region, client.clientId, scopes, state, codeChallenge);
+    } finally {
+      notice?.dismiss();
+    }
+    const { code, redirectUri } = callback;
 
     const tokens = await this.oidcRequest(region, "/token", {
       clientId: client.clientId,

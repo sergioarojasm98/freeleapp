@@ -213,9 +213,17 @@ export class AwsSsoOidcService {
         client = null;
       }
       if (client) {
-        const tokens: OidcTokens = await windowService.signInWithAuthorizationCode(region, client, ssoOidcScopes);
+        let tokens: OidcTokens;
+        try {
+          tokens = await windowService.signInWithAuthorizationCode(region, client, ssoOidcScopes);
+        } catch (err) {
+          this.log(`AWS SSO integration ${configurationId}: browser sign-in failed (${err?.message ?? err})`, LogLevel.warn);
+          throw err;
+        }
         await this.saveRefreshToken(configurationId, tokens.refreshToken, client.clientId, client.clientSecret);
-        return { accessToken: tokens.accessToken, expirationTime: new Date(Date.now() + tokens.expiresIn * 1000) };
+        const expirationTime = new Date(Date.now() + tokens.expiresIn * 1000);
+        this.log(`AWS SSO integration ${configurationId}: signed in with the browser, expires ${expirationTime.toISOString()}`, LogLevel.info);
+        return { accessToken: tokens.accessToken, expirationTime };
       }
     }
 
